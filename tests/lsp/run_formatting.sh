@@ -79,6 +79,9 @@ run "nest_complete_build_default" python3 "$ROOT/tests/lsp/lsp_completion_test.p
 echo "==> integration: lsp completion stress"
 run "completion_stress" python3 "$ROOT/tests/lsp/lsp_completion_stress_test.py" "$LSP"
 
+echo "==> integration: lsp completion regression"
+run "completion_regression" python3 "$ROOT/tests/lsp/completion_regression_test.py" "$LSP" "$ROOT/tests/lsp/cases/completion_regression"
+
 echo "==> integration: lsp go-to-definition"
 run "definition_cross_file" python3 "$ROOT/tests/lsp/lsp_definition_test.py" "$LSP" "$ROOT/tests/lsp/cases/definition_cross_file"
 

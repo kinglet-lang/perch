@@ -1,0 +1,33 @@
+// Regression fixtures for LSP completion at TopLevelDecl position.
+// Safeguards for the resolve_top_level() changes in PR #16:
+//   - pub-prefixed snippets (pub struct/enum/concept/fn)
+//   - export module snippet
+//   - auto excluded at top level
+//   - full keyword list (import/pub/export/struct/enum/concept)
+//
+// Cursor marker: █ marks the completion position.
+// Directives apply to the nearest preceding █:
+//   // @expect MUST     {"label":"<label>" [, "kind":N]}
+//   // @expect SHOULD   ...
+//   // @expect MUST_NOT ...
+//
+// Matching on label only — kind is optional extra.
+
+using io;
+
+█
+// Blank top-level → TopLevelDecl completion
+// @expect MUST {"label":"import","kind":14}
+// @expect MUST {"label":"pub","kind":14}
+// @expect MUST {"label":"export","kind":14}
+// @expect MUST {"label":"struct","kind":14}
+// @expect MUST {"label":"enum","kind":14}
+// @expect MUST {"label":"concept","kind":14}
+// @expect SHOULD {"label":"using","kind":14}
+// @expect MUST_NOT {"label":"auto"}
+
+pu█
+// Prefix filtering
+// @expect MUST {"label":"pub","kind":14}
+// @expect MUST_NOT {"label":"using"}
+// @expect MUST_NOT {"label":"auto"}
