@@ -2,7 +2,7 @@
 // Safeguards for the resolve_top_level() changes in PR #16:
 //   - pub-prefixed snippets (pub struct/enum/concept/fn)
 //   - export module snippet
-//   - auto excluded at top level
+//   - auto included at top level (valid as function return type, e.g. void/auto main())
 //   - full keyword list (import/pub/export/struct/enum/concept)
 //
 // Cursor marker: █ marks the completion position.
@@ -24,7 +24,6 @@ using io;
 // @expect MUST {"label":"enum","kind":14}
 // @expect MUST {"label":"concept","kind":14}
 // @expect SHOULD {"label":"using","kind":14}
-// @expect MUST_NOT {"label":"auto"}
 
 pu█
 // Prefix filtering

@@ -233,10 +233,10 @@ void CompletionResolver::add_namespace_completions(json::Array &items) {
 json::Array CompletionResolver::resolve_top_level() {
   json::Array items;
   add_scope_symbols(items);
-  // Type keywords at top-level: `auto` is never a valid top-level declaration
-  // (there are no globals/variables at file scope in Kinglet — only function/
-  // struct/enum/concept declarations, imports, and using clauses).
-  add_type_keywords(items, /*include_void_auto=*/false);
+  // Type keywords at top-level: void and auto are valid as function return
+  // types (e.g. `void main()`, `auto foo()`). Include them so the user can
+  // complete a function declaration starting from a type keyword.
+  add_type_keywords(items, /*include_void_auto=*/true);
   add_decl_keywords(items);
   add_namespace_completions(items);
   // Declaration-only snippets (no control-flow statement snippets at file scope).
