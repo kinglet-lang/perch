@@ -2,7 +2,7 @@ name: Package VSIX
 
 on:
   push:
-    branches: [main]
+    tags: ['v*']
 
 permissions:
   contents: write
@@ -124,21 +124,19 @@ jobs:
           VER=$(node -p "require('./package.json').version")
           echo "version=$VER" >> "$GITHUB_OUTPUT"
 
-      - name: Create tag and release
+      - name: Create release
         env:
           VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ github.ref_name }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v${VERSION}"
           VSIX="perch-${VERSION}.vsix"
 
-          if git ls-remote --tags origin "$TAG" | grep -q .; then
-            echo "Tag $TAG already exists — updating release assets"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists — uploading assets"
             gh release upload "$TAG" "$VSIX" --clobber
           else
-            echo "Creating new tag and release $TAG"
-            git tag "$TAG"
-            git push origin "$TAG"
+            echo "Creating release $TAG"
             gh release create "$TAG" "$VSIX" \
               --title "perch v${VERSION}" \
               --generate-notes
