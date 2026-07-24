@@ -56,7 +56,6 @@ struct Diagnostic {
 
 struct AnalysisResult {
   std::unique_ptr<ast::Program> program;
-  std::vector<ParseError> errors;
   std::vector<std::string> type_errors;
   std::vector<Diagnostic> diagnostics;
   SymbolTable symbols;
