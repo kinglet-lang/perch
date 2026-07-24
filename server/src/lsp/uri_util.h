@@ -24,12 +24,21 @@ inline std::string uri_to_path(std::string uri) {
 // one currently open (e.g. a symbol resolved through an import).
 inline std::string path_to_uri(const std::string &path) {
   const std::string prefix = "file://";
-  // Windows drive-letter paths (C:/... or C:\...) need a leading slash
-  // after the scheme: file:///C:/...
-  if (path.size() >= 2 && std::isalpha(static_cast<unsigned char>(path[0])) && path[1] == ':') {
-    return prefix + "/" + path;
+  // File URIs use forward slashes (RFC 8089). Windows native paths arrive
+  // with backslashes; normalize them so clients (VS Code, etc.) accept the URI.
+  std::string normalized = path;
+  for (char &c : normalized) {
+    if (c == '\\') {
+      c = '/';
+    }
   }
-  return prefix + path;
+  // Windows drive-letter paths (C:/...) need a leading slash after the scheme:
+  // file:///C:/...
+  if (normalized.size() >= 2 && std::isalpha(static_cast<unsigned char>(normalized[0])) &&
+      normalized[1] == ':') {
+    return prefix + "/" + normalized;
+  }
+  return prefix + normalized;
 }
 
 } // namespace kinglet::lsp
