@@ -71,7 +71,13 @@ def notify(proc, method: str, params: dict) -> None:
 
 def uri_to_path(uri: str) -> Path:
     parsed = urlparse(uri)
-    return Path(unquote(parsed.path))
+    path = unquote(parsed.path)
+    # file:///C:/... (Windows) yields urlparse.path == "/C:/..."; strip the
+    # leading slash before a drive letter so Path() renders "C:\..." not
+    # "\C:\...". No-op on POSIX ("/home/..." does not match the drive pattern).
+    if len(path) >= 3 and path[0] == "/" and path[2] == ":" and path[1].isalpha():
+        path = path[1:]
+    return Path(path)
 
 
 def main() -> int:

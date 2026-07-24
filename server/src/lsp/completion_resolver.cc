@@ -197,7 +197,7 @@ void CompletionResolver::add_decl_keywords(json::Array &items) {
 }
 
 void CompletionResolver::add_namespace_completions(json::Array &items) {
-  for (const char *ns : {"io", "fs", "sys"}) {
+  for (const char *ns : {"io", "fs", "sys", "txt"}) {
     if (!analysis_.used_namespaces.count(ns) && !analysis_.opened_namespaces.count(ns))
       continue;
     if (!matches_prefix(ns))
@@ -541,19 +541,27 @@ json::Array CompletionResolver::resolve_field_access(const std::string &receiver
 json::Array CompletionResolver::resolve_namespace_access(const std::string &ns_name) {
   json::Array items;
   if (ns_name == "io") {
-    for (const auto &[name, detail] :
-         std::vector<std::pair<std::string, std::string>>{{"out", "io::out — stdout output"},
-                                                          {"err", "io::err — stderr output"},
-                                                          {"in", "io::in — stdin input"}}) {
+    for (const auto &[name, detail] : std::vector<std::pair<std::string, std::string>>{
+             {"out", "io::out — stdout output"},
+             {"err", "io::err — stderr output"},
+             {"in", "io::in — stdin input"},
+             {"reader", "io::reader<T> — builtin concept: readable byte stream"},
+             {"writer", "io::writer<T> — builtin concept: writable byte stream"}}) {
       if (!matches_prefix(name))
         continue;
       items.push_back(protocol::completion_item(name, 3, detail));
     }
   }
   if (ns_name == "fs") {
+    // Public fs API (ADR: usage centers on fs::file + fs::open/create +
+    // byte-oriented read/write + io::reader/writer capability model).
     for (const auto &[name, detail] : std::vector<std::pair<std::string, std::string>>{
-             {"__read", "fs::__read(path) — read whole file as string, null on failure"},
-             {"__write", "fs::__write(path, content) — write string to file"}}) {
+             {"exists", "fs::exists(path) bool — true if path exists"},
+             {"read", "fs::read(path) byte[] — read whole file as bytes"},
+             {"write", "fs::write(path, bytes) — write bytes to file"},
+             {"open", "fs::open(path) fs::file — open existing file"},
+             {"create", "fs::create(path) fs::file — create/truncate file"},
+             {"file", "fs::file — file resource (io::reader/writer)"}}) {
       if (!matches_prefix(name))
         continue;
       items.push_back(protocol::completion_item(name, 3, detail));
@@ -565,6 +573,16 @@ json::Array CompletionResolver::resolve_namespace_access(const std::string &ns_n
       if (!matches_prefix(name))
         continue;
       items.push_back(protocol::completion_item(name, 3, detail));
+    }
+  }
+  if (ns_name == "txt") {
+    // txt::utf8 / txt::gbk encoding namespaces (encode: string->byte[], decode: byte[]->string).
+    for (const auto &[name, detail] : std::vector<std::pair<std::string, std::string>>{
+             {"utf8", "txt::utf8 — UTF-8 codec (encode/decode)"},
+             {"gbk", "txt::gbk — GBK codec (encode/decode)"}}) {
+      if (!matches_prefix(name))
+        continue;
+      items.push_back(protocol::completion_item(name, 9, detail));
     }
   }
   auto it = analysis_.imported_symbols.find(ns_name);
@@ -750,6 +768,7 @@ json::Array CompletionResolver::resolve_using_namespace() {
   names.insert("io");
   names.insert("fs");
   names.insert("sys");
+  names.insert("txt");
   // Namespaces made available through imports. used_namespaces is intentionally
   // excluded: it is populated by `using` statements themselves (including the
   // partially-typed one being completed), which would echo back as noise.

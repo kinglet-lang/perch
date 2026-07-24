@@ -4,10 +4,12 @@
   "scopeName": "source.kinglet",
   "patterns": [
     { "include": "#comments" },
+    { "include": "#annotations" },
     { "include": "#strings" },
     { "include": "#numbers" },
     { "include": "#keywords" },
-    { "include": "#types" }
+    { "include": "#types" },
+    { "include": "#operators" }
   ],
   "repository": {
     "comments": {
@@ -45,6 +47,16 @@
     "types": {
       "name": "storage.type.kinglet",
       "match": "\\b(?:bool|float32|float64|int|int8|int16|int32|int64|string|uint8|uint16|uint32|uint64|void)\\b"
+    },
+    "annotations": {
+      "comment": "Struct lifecycle annotations: @init / @destroy (resource types).",
+      "name": "keyword.other.annotation.kinglet",
+      "match": "@[A-Za-z_]\\w*"
+    },
+    "operators": {
+      "comment": "Postfix reference marker (&) and optional-access / coalesce (?).",
+      "name": "keyword.operator.kinglet",
+      "match": "[&?]"
     }
   }
 }

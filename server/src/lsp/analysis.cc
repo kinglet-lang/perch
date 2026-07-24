@@ -181,7 +181,16 @@ AnalysisResult analyze(const std::string &source, const std::string &file_path) 
   auto parse_result = parser.parse();
 
   for (const auto &err : parse_result.errors) {
-    result.diagnostics.push_back({err.line, err.column, 1, err.message, 1});
+    // Unified Diagnostic (ADR 0031): position lives on the first label's span.
+    int line = 0, col = 0, len = 1;
+    if (!err.labels.empty()) {
+      const auto &span = err.labels.front().span;
+      line = span.line;
+      col = span.column;
+      len = span.length > 0 ? span.length : 1;
+    }
+    // canon Severity is 0-based (Error=0..); LSP severity here is 1-based.
+    result.diagnostics.push_back({line, col, len, err.message, static_cast<int>(err.severity) + 1});
   }
 
   // Collect using and import declarations even with parse errors (for completion)
@@ -378,8 +387,14 @@ AnalysisResult analyze(const std::string &source, const std::string &file_path) 
     checker.set_module_loader(module_loader.get());
   auto type_result = checker.check(*parse_result.program);
   for (const auto &err : type_result.errors) {
-    result.diagnostics.push_back({err.location.line, err.location.column, err.location.length,
-                                  err.message, static_cast<int>(err.severity)});
+    int line = 0, col = 0, len = 1;
+    if (!err.labels.empty()) {
+      const auto &span = err.labels.front().span;
+      line = span.line;
+      col = span.column;
+      len = span.length > 0 ? span.length : 1;
+    }
+    result.diagnostics.push_back({line, col, len, err.message, static_cast<int>(err.severity) + 1});
   }
 
   SymbolCollector collector;
