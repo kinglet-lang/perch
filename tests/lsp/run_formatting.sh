@@ -70,6 +70,8 @@ run "completion_import_prefix" python3 "$ROOT/tests/lsp/lsp_completion_test.py" 
 run "completion_import_mid_prefix" python3 "$ROOT/tests/lsp/lsp_completion_test.py" "$LSP" "$ROOT/tests/lsp/cases/completion_import_mid_prefix"
 run "completion_import_empty" python3 "$ROOT/tests/lsp/lsp_completion_test.py" "$LSP" "$ROOT/tests/lsp/cases/completion_import_empty"
 run "completion_namespace_access" python3 "$ROOT/tests/lsp/lsp_completion_test.py" "$LSP" "$ROOT/tests/lsp/cases/completion_namespace_access"
+run "completion_fs_access" python3 "$ROOT/tests/lsp/lsp_completion_test.py" "$LSP" "$ROOT/tests/lsp/cases/completion_fs_access"
+run "completion_txt_access" python3 "$ROOT/tests/lsp/lsp_completion_test.py" "$LSP" "$ROOT/tests/lsp/cases/completion_txt_access"
 
 echo "==> integration: lsp nest completion"
 run "nest_complete_modules" python3 "$ROOT/tests/lsp/lsp_completion_test.py" "$LSP" "$ROOT/tests/lsp/cases/nest_complete_modules"

@@ -1,0 +1,4 @@
+using txt;
+void f() {
+  byte[] b = txt::
+}
