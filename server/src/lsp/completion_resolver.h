@@ -35,7 +35,8 @@ private:
   void add_scope_symbols(json::Array &items);
   void add_io_members(json::Array &items);
   void add_type_keywords(json::Array &items);
-  void add_type_keywords(json::Array &items, bool include_void_auto);
+  void add_type_keywords(json::Array &items, bool include_void_auto,
+                         bool insert_trailing_space = true);
   void add_cast_keywords(json::Array &items);
   void add_type_params(json::Array &items, const std::vector<std::string> &type_params);
   void add_statement_keywords(json::Array &items);

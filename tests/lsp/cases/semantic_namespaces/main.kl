@@ -1,0 +1,19 @@
+using io;
+using fs;
+using sys;
+using txt;
+
+int emit(io::writer output, byte[] data) {
+  output.write(data);
+  return 0;
+}
+
+int main() {
+  io::out.line("hello");
+  fs::read("input.txt");
+  fs::file handle;
+  string[] args = sys::args();
+  byte[] utf8 = txt::utf8.encode("中文");
+  string decoded = txt::gbk.decode(utf8);
+  return 0;
+}

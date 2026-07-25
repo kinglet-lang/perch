@@ -161,8 +161,8 @@ json::Value Server::handle_initialize(const json::Value &) {
   json::Object sem_tokens;
   json::Object sem_legend;
   json::Array token_types;
-  for (const char *t : {"keyword", "function", "type", "enum", "enumMember", "variable",
-                        "parameter", "string", "number", "comment", "operator", "namespace"}) {
+  for (const char *t : {"keyword", "function", "type", "enum", "enumMember", "variable", "parameter",
+                        "string", "number", "comment", "operator", "namespace", "property"}) {
     token_types.push_back(json::Value::string(t));
   }
   sem_legend["tokenTypes"] = json::Value(token_types);
@@ -423,6 +423,43 @@ json::Value Server::handle_completion(const json::Value &params) {
   ensure_analyzed(*doc);
 
   std::string prefix = get_word_at(doc->text, line, character);
+
+  // txt codec namespaces are namespace objects in bootstrap v0.1.0, not
+  // ordinary value receivers, so the parser cannot infer `txt::utf8.` as a
+  // field-access type. Recognize that narrow chain before parser-driven
+  // completion and complete its encode/decode surface directly.
+  if (character > 0 && line >= 0) {
+    const auto lines = [&] {
+      std::vector<std::string> result;
+      std::istringstream in(doc->text);
+      std::string current;
+      while (std::getline(in, current))
+        result.push_back(current);
+      return result;
+    }();
+    if (line < static_cast<int>(lines.size())) {
+      const std::string &target_line = lines[static_cast<std::size_t>(line)];
+      const std::size_t cursor_col =
+          std::min(static_cast<std::size_t>(character), target_line.size());
+      const std::string before = target_line.substr(0, cursor_col);
+      if (!before.empty() && before.back() == '.') {
+        std::size_t start = before.size() - 1;
+        while (start > 0) {
+          const unsigned char c = static_cast<unsigned char>(before[start - 1]);
+          if (!std::isalnum(c) && before[start - 1] != '_' && before[start - 1] != ':')
+            break;
+          --start;
+        }
+        const std::string chain = before.substr(start, before.size() - 1 - start);
+        if (chain == "txt::utf8" || chain == "txt::gbk") {
+          ensure_analyzed(*doc);
+          CompletionResolver resolver(doc->analysis, prefix, line, character, uri);
+          return json::Value(
+              resolver.resolve({lsp::CompletionPosition::FieldAccess, {}, chain, {}, {}, {}}));
+        }
+      }
+    }
+  }
 
   // Check for namespace:: completion
   std::string line_text;
@@ -862,7 +899,8 @@ json::Value Server::handle_semantic_tokens(const json::Value &params) {
     Number = 8,
     Comment = 9,
     Operator = 10,
-    Namespace = 11
+    Namespace = 11,
+    Property = 12
   };
 
   // Build a set of known type/enum/function names for classification
@@ -889,11 +927,62 @@ json::Value Server::handle_semantic_tokens(const json::Value &params) {
   kinglet::Scanner scanner(doc->text);
   auto tokens = scanner.scan_tokens();
 
+  // Built-in namespace member classification. NamespaceAccessExpr is
+  // lexed as IDENTIFIER COLON_COLON IDENTIFIER, and codec calls add one
+  // DOT IDENTIFIER layer; classify those members explicitly so every
+  // segment of io::out.line, fs::open, and txt::utf8.encode gets a stable
+  // semantic-token type instead of falling back to "variable".
+  const std::set<std::string> builtin_namespaces = {"io", "fs", "sys", "txt"};
+  const std::set<std::string> builtin_io_streams = {"out", "err", "in"};
+  const std::set<std::string> builtin_io_types = {"reader", "writer"};
+  const std::set<std::string> builtin_fs_functions = {"exists", "read", "write", "open", "create"};
+  const std::set<std::string> builtin_fs_types = {"file"};
+  const std::set<std::string> builtin_sys_functions = {"args"};
+  const std::set<std::string> builtin_txt_codecs = {"utf8", "gbk"};
+  const std::set<std::string> builtin_stream_methods = {"line", "secret"};
+  const std::set<std::string> builtin_codec_methods = {"encode", "decode"};
+
+  auto is_builtin_namespace = [&](std::string_view name) {
+    return builtin_namespaces.count(std::string(name)) != 0;
+  };
+  auto namespace_member_type = [&](std::string_view ns, std::string_view member) -> int {
+    if (ns == "io") {
+      if (builtin_io_streams.count(std::string(member)))
+        return TT::Property;
+      if (builtin_io_types.count(std::string(member)))
+        return TT::Type;
+      return -1;
+    }
+    if (ns == "fs") {
+      if (builtin_fs_functions.count(std::string(member)))
+        return TT::Function;
+      if (builtin_fs_types.count(std::string(member)))
+        return TT::Type;
+      return -1;
+    }
+    if (ns == "sys") {
+      if (builtin_sys_functions.count(std::string(member)))
+        return TT::Function;
+      return -1;
+    }
+    if (ns == "txt") {
+      if (builtin_txt_codecs.count(std::string(member)))
+        return TT::Namespace;
+      return -1;
+    }
+    return -1;
+  };
+
   json::Array data;
   int prev_line = 0;
   int prev_start = 0;
 
-  for (const auto &tok : tokens) {
+  std::string prev_identifier;
+  int prev_colon_colons = 0;
+  bool prev_dot = false;
+
+  for (std::size_t token_index = 0; token_index < tokens.size(); ++token_index) {
+    const auto &tok = tokens[token_index];
     if (tok.type == TokenType::END_OF_FILE || tok.type == TokenType::ERROR)
       continue;
     if (tok.lexeme.empty())
@@ -971,22 +1060,59 @@ json::Value Server::handle_semantic_tokens(const json::Value &params) {
       break;
     case TokenType::IDENTIFIER: {
       std::string name(tok.lexeme);
-      if (name == "self")
-        token_type = TT::Parameter;
-      else if (type_names.count(name))
-        token_type = TT::Type;
-      else if (enum_names.count(name))
-        token_type = TT::Enum;
-      else if (func_names.count(name))
+      if (prev_colon_colons > 0 && is_builtin_namespace(prev_identifier)) {
+        token_type = namespace_member_type(prev_identifier, name);
+      } else if (prev_dot && token_index >= 4 &&
+                 tokens[token_index - 4].type == TokenType::IDENTIFIER &&
+                 tokens[token_index - 3].type == TokenType::COLON_COLON &&
+                 tokens[token_index - 2].type == TokenType::IDENTIFIER &&
+                 is_builtin_namespace(tokens[token_index - 4].lexeme)) {
+        const auto ns = tokens[token_index - 4].lexeme;
+        if ((ns == "io" && builtin_stream_methods.count(name)) ||
+            (ns == "txt" && builtin_codec_methods.count(name)))
+          token_type = TT::Function;
+      }
+      if (token_type < 0 && prev_dot && token_index >= 2 &&
+          tokens[token_index - 2].type == TokenType::IDENTIFIER &&
+          token_index + 1 < tokens.size() && tokens[token_index + 1].type == TokenType::LEFT_PAREN) {
+        // Ordinary receiver-method call (`output.write(...)`). The dot-access
+        // member is a function even when the receiver's concrete type is a
+        // concept interface such as io::writer.
         token_type = TT::Function;
-      else if (name == "io" || name == "fs" || name == "sys")
-        token_type = TT::Namespace;
-      else
-        token_type = TT::Variable;
+      }
+      if (token_type < 0) {
+        if (name == "self")
+          token_type = TT::Parameter;
+        else if (type_names.count(name))
+          token_type = TT::Type;
+        else if (enum_names.count(name))
+          token_type = TT::Enum;
+        else if (func_names.count(name))
+          token_type = TT::Function;
+        else if (is_builtin_namespace(name))
+          token_type = TT::Namespace;
+        else
+          token_type = TT::Variable;
+      }
       break;
     }
     default:
       break;
+    }
+
+    if (tok.type == TokenType::IDENTIFIER) {
+      prev_identifier = tok.lexeme;
+      prev_colon_colons = 0;
+      prev_dot = false;
+    } else if (tok.type == TokenType::COLON_COLON) {
+      ++prev_colon_colons;
+      prev_dot = false;
+    } else if (tok.type == TokenType::DOT) {
+      prev_dot = true;
+    } else {
+      prev_identifier.clear();
+      prev_colon_colons = 0;
+      prev_dot = false;
     }
 
     if (token_type < 0)

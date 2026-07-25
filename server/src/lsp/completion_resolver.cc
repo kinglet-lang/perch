@@ -137,8 +137,11 @@ void CompletionResolver::add_type_keywords(json::Array &items) {
   add_type_keywords(items, /*include_void_auto=*/true);
 }
 
-void CompletionResolver::add_type_keywords(json::Array &items, bool include_void_auto) {
-  for (const char *kw : {"int", "float", "double", "bool", "string", "void", "byte", "auto"}) {
+void CompletionResolver::add_type_keywords(json::Array &items, bool include_void_auto,
+                                           bool insert_trailing_space) {
+  for (const char *kw :
+       {"auto", "int", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64",
+        "float", "float32", "float64", "double", "bool", "string", "void", "byte", "char"}) {
     if (!include_void_auto && (std::string(kw) == "void" || std::string(kw) == "auto"))
       continue;
     if (!matches_prefix(kw))
@@ -146,7 +149,8 @@ void CompletionResolver::add_type_keywords(json::Array &items, bool include_void
     json::Object item;
     item["label"] = json::Value::string(kw);
     item["kind"] = json::Value::number(14);
-    item["insertText"] = json::Value::string(std::string(kw) + " ");
+    if (insert_trailing_space)
+      item["insertText"] = json::Value::string(std::string(kw) + " ");
     items.push_back(json::Value(item));
   }
 }
@@ -274,6 +278,12 @@ json::Array CompletionResolver::resolve_top_level() {
 json::Array CompletionResolver::resolve_statement() {
   json::Array items;
   add_scope_symbols(items);
+  // A declaration can start at statement position (`string s;`), so offer
+  // concrete value types here too. `void` is not a variable type and `auto`
+  // is intentionally left out here because the recovering parser exposes
+  // `auto x = |` to completion as a call-expression position instead; the
+  // expression path already treats `auto` as a value cast target.
+  add_type_keywords(items, /*include_void_auto=*/false, /*insert_trailing_space=*/false);
   add_io_members(items);
   add_statement_keywords(items);
   add_namespace_completions(items);
@@ -291,7 +301,7 @@ json::Array CompletionResolver::resolve_expression() {
 
 json::Array CompletionResolver::resolve_type_expr(const std::vector<std::string> &type_params) {
   json::Array items;
-  add_type_keywords(items);
+  add_type_keywords(items, /*include_void_auto=*/true, /*insert_trailing_space=*/false);
   add_type_params(items, type_params);
   auto visible = analysis_.symbols.visible_at(line_ + 1);
   for (const auto *sym : visible) {
@@ -310,7 +320,7 @@ json::Array CompletionResolver::resolve_param_type(const std::vector<std::string
   // Parameter types: same as a type expression, but `void` and `auto` are
   // never valid as a parameter type, so they are excluded.
   json::Array items;
-  add_type_keywords(items, /*include_void_auto=*/false);
+  add_type_keywords(items, /*include_void_auto=*/false, /*insert_trailing_space=*/false);
   add_type_params(items, type_params);
   auto visible = analysis_.symbols.visible_at(line_ + 1);
   for (const auto *sym : visible) {
@@ -457,6 +467,45 @@ json::Array CompletionResolver::resolve_field_access(const std::string &receiver
         break;
       }
     }
+  }
+
+  if (type_name == "io::reader" || type_name == "reader") {
+    if (matches_prefix("read"))
+      items.push_back(
+          protocol::completion_item("read", 2, "uint64 — read into byte[]", "read($1)", 2));
+    return items;
+  }
+  if (type_name == "io::writer" || type_name == "writer") {
+    if (matches_prefix("write"))
+      items.push_back(
+          protocol::completion_item("write", 2, "uint64 — write byte[]", "write($1)", 2));
+    return items;
+  }
+  if (type_name == "fs::file") {
+    for (const auto &[name, detail] : std::vector<std::pair<std::string, std::string>>{
+             {"read", "uint64 — read into byte[]"},
+             {"write", "uint64 — write byte[]"},
+             {"sync", "void — flush buffered writes"},
+             {"close", "void — close the file"},
+             {"open", "bool — true if the handle is open"},
+             {"size", "uint64 — file size in bytes"}}) {
+      if (!matches_prefix(name))
+        continue;
+      items.push_back(protocol::completion_item(name, 2, detail, name + "($1)", 2));
+    }
+    return items;
+  }
+
+  if (type_name == "txt::utf8" || type_name == "txt::gbk") {
+    std::string prefix = type_name + ".";
+    for (const auto &[name, detail] : std::vector<std::pair<std::string, std::string>>{
+             {"encode", "byte[] — encode string with " + type_name},
+             {"decode", "string — decode byte[] with " + type_name}}) {
+      if (!matches_prefix(name))
+        continue;
+      items.push_back(protocol::completion_item(name, 2, detail, prefix + name + "($1)", 2));
+    }
+    return items;
   }
 
   if (type_name == "string") {
