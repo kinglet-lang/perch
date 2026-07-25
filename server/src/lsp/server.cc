@@ -424,6 +424,42 @@ json::Value Server::handle_completion(const json::Value &params) {
 
   std::string prefix = get_word_at(doc->text, line, character);
 
+  // txt codec namespaces are namespace objects in bootstrap v0.1.0, not
+  // ordinary value receivers, so the parser cannot infer `txt::utf8.` as a
+  // field-access type. Recognize that narrow chain before parser-driven
+  // completion and complete its encode/decode surface directly.
+  if (character > 0 && line >= 0) {
+    const auto lines = [&] {
+      std::vector<std::string> result;
+      std::istringstream in(doc->text);
+      std::string current;
+      while (std::getline(in, current))
+        result.push_back(current);
+      return result;
+    }();
+    if (line < static_cast<int>(lines.size())) {
+      const std::string &target_line = lines[static_cast<std::size_t>(line)];
+      const std::size_t cursor_col = std::min(static_cast<std::size_t>(character), target_line.size());
+      const std::string before = target_line.substr(0, cursor_col);
+      if (!before.empty() && before.back() == '.') {
+        std::size_t start = before.size() - 1;
+        while (start > 0) {
+          const unsigned char c = static_cast<unsigned char>(before[start - 1]);
+          if (!std::isalnum(c) && before[start - 1] != '_' && before[start - 1] != ':')
+            break;
+          --start;
+        }
+        const std::string chain = before.substr(start, before.size() - 1 - start);
+        if (chain == "txt::utf8" || chain == "txt::gbk") {
+          ensure_analyzed(*doc);
+          CompletionResolver resolver(doc->analysis, prefix, line, character, uri);
+          return json::Value(resolver.resolve({lsp::CompletionPosition::FieldAccess, {}, chain,
+                                               {}, {}, {}}));
+        }
+      }
+    }
+  }
+
   // Check for namespace:: completion
   std::string line_text;
   int cur_line = 0;
@@ -979,7 +1015,7 @@ json::Value Server::handle_semantic_tokens(const json::Value &params) {
         token_type = TT::Enum;
       else if (func_names.count(name))
         token_type = TT::Function;
-      else if (name == "io" || name == "fs" || name == "sys")
+      else if (name == "io" || name == "fs" || name == "sys" || name == "txt")
         token_type = TT::Namespace;
       else
         token_type = TT::Variable;

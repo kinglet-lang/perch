@@ -84,6 +84,9 @@ run "completion_stress" python3 "$ROOT/tests/lsp/lsp_completion_stress_test.py" 
 echo "==> integration: lsp completion regression"
 run "completion_regression" python3 "$ROOT/tests/lsp/completion_regression_test.py" "$LSP" "$ROOT/tests/lsp/cases/completion_regression"
 
+echo "==> integration: lsp semantic tokens"
+run "semantic_namespaces" python3 "$ROOT/tests/lsp/lsp_semantic_tokens_test.py" "$LSP" "$ROOT/tests/lsp/cases/semantic_namespaces"
+
 echo "==> integration: lsp go-to-definition"
 run "definition_cross_file" python3 "$ROOT/tests/lsp/lsp_definition_test.py" "$LSP" "$ROOT/tests/lsp/cases/definition_cross_file"
 

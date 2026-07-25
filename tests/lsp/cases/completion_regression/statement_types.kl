@@ -1,0 +1,33 @@
+// Statement-position declarations should offer concrete built-in types,
+// including inside an array type (`string[] names;`).
+using io;
+using txt;
+
+int main() {
+  █
+  // @expect MUST {"label":"string","kind":14}
+  // @expect MUST {"label":"int8","kind":14}
+  // @expect MUST {"label":"char","kind":14}
+  // @expect MUST_NOT {"label":"void"}
+  // @expect MUST_NOT {"label":"auto"}
+
+  string█ name;
+  // @expect MUST {"label":"string","kind":14}
+
+  string█[] names;
+  // @expect MUST {"label":"string","kind":14}
+
+  auto value = █
+  // @expect MUST_NOT {"label":"auto","kind":14}
+
+  txt::utf8.█
+  // @expect MUST {"label":"encode","kind":2}
+  // @expect MUST {"label":"decode","kind":2}
+  // @expect MUST_NOT {"label":"len"}
+
+  txt::gbk.█
+  // @expect MUST {"label":"encode","kind":2}
+  // @expect MUST {"label":"decode","kind":2}
+
+  return 0;
+}
