@@ -162,7 +162,8 @@ json::Value Server::handle_initialize(const json::Value &) {
   json::Object sem_legend;
   json::Array token_types;
   for (const char *t : {"keyword", "function", "type", "enum", "enumMember", "variable",
-                        "parameter", "string", "number", "comment", "operator", "namespace"}) {
+                        "parameter", "string", "number", "comment", "operator", "namespace",
+                        "property"}) {
     token_types.push_back(json::Value::string(t));
   }
   sem_legend["tokenTypes"] = json::Value(token_types);
@@ -898,7 +899,8 @@ json::Value Server::handle_semantic_tokens(const json::Value &params) {
     Number = 8,
     Comment = 9,
     Operator = 10,
-    Namespace = 11
+    Namespace = 11,
+    Property = 12
   };
 
   // Build a set of known type/enum/function names for classification
@@ -946,7 +948,7 @@ json::Value Server::handle_semantic_tokens(const json::Value &params) {
   auto namespace_member_type = [&](std::string_view ns, std::string_view member) -> int {
     if (ns == "io") {
       if (builtin_io_streams.count(std::string(member)))
-        return TT::Variable;
+        return TT::Property;
       if (builtin_io_types.count(std::string(member)))
         return TT::Type;
       return -1;
