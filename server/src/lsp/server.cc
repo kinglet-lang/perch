@@ -161,9 +161,8 @@ json::Value Server::handle_initialize(const json::Value &) {
   json::Object sem_tokens;
   json::Object sem_legend;
   json::Array token_types;
-  for (const char *t : {"keyword", "function", "type", "enum", "enumMember", "variable",
-                        "parameter", "string", "number", "comment", "operator", "namespace",
-                        "property"}) {
+  for (const char *t : {"keyword", "function", "type", "enum", "enumMember", "variable", "parameter",
+                        "string", "number", "comment", "operator", "namespace", "property"}) {
     token_types.push_back(json::Value::string(t));
   }
   sem_legend["tokenTypes"] = json::Value(token_types);
@@ -440,7 +439,8 @@ json::Value Server::handle_completion(const json::Value &params) {
     }();
     if (line < static_cast<int>(lines.size())) {
       const std::string &target_line = lines[static_cast<std::size_t>(line)];
-      const std::size_t cursor_col = std::min(static_cast<std::size_t>(character), target_line.size());
+      const std::size_t cursor_col =
+          std::min(static_cast<std::size_t>(character), target_line.size());
       const std::string before = target_line.substr(0, cursor_col);
       if (!before.empty() && before.back() == '.') {
         std::size_t start = before.size() - 1;
@@ -454,8 +454,8 @@ json::Value Server::handle_completion(const json::Value &params) {
         if (chain == "txt::utf8" || chain == "txt::gbk") {
           ensure_analyzed(*doc);
           CompletionResolver resolver(doc->analysis, prefix, line, character, uri);
-          return json::Value(resolver.resolve({lsp::CompletionPosition::FieldAccess, {}, chain,
-                                               {}, {}, {}}));
+          return json::Value(
+              resolver.resolve({lsp::CompletionPosition::FieldAccess, {}, chain, {}, {}, {}}));
         }
       }
     }
@@ -1062,7 +1062,8 @@ json::Value Server::handle_semantic_tokens(const json::Value &params) {
       std::string name(tok.lexeme);
       if (prev_colon_colons > 0 && is_builtin_namespace(prev_identifier)) {
         token_type = namespace_member_type(prev_identifier, name);
-      } else if (prev_dot && token_index >= 4 && tokens[token_index - 4].type == TokenType::IDENTIFIER &&
+      } else if (prev_dot && token_index >= 4 &&
+                 tokens[token_index - 4].type == TokenType::IDENTIFIER &&
                  tokens[token_index - 3].type == TokenType::COLON_COLON &&
                  tokens[token_index - 2].type == TokenType::IDENTIFIER &&
                  is_builtin_namespace(tokens[token_index - 4].lexeme)) {

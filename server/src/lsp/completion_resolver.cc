@@ -139,9 +139,9 @@ void CompletionResolver::add_type_keywords(json::Array &items) {
 
 void CompletionResolver::add_type_keywords(json::Array &items, bool include_void_auto,
                                            bool insert_trailing_space) {
-  for (const char *kw : {"auto", "int", "int8", "int16", "int32", "int64", "uint8", "uint16",
-                         "uint32", "uint64", "float", "float32", "float64", "double", "bool",
-                         "string", "void", "byte", "char"}) {
+  for (const char *kw :
+       {"auto", "int", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64",
+        "float", "float32", "float64", "double", "bool", "string", "void", "byte", "char"}) {
     if (!include_void_auto && (std::string(kw) == "void" || std::string(kw) == "auto"))
       continue;
     if (!matches_prefix(kw))
@@ -471,12 +471,14 @@ json::Array CompletionResolver::resolve_field_access(const std::string &receiver
 
   if (type_name == "io::reader" || type_name == "reader") {
     if (matches_prefix("read"))
-      items.push_back(protocol::completion_item("read", 2, "uint64 — read into byte[]", "read($1)", 2));
+      items.push_back(
+          protocol::completion_item("read", 2, "uint64 — read into byte[]", "read($1)", 2));
     return items;
   }
   if (type_name == "io::writer" || type_name == "writer") {
     if (matches_prefix("write"))
-      items.push_back(protocol::completion_item("write", 2, "uint64 — write byte[]", "write($1)", 2));
+      items.push_back(
+          protocol::completion_item("write", 2, "uint64 — write byte[]", "write($1)", 2));
     return items;
   }
   if (type_name == "fs::file") {
