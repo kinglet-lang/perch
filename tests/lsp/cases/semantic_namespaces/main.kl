@@ -3,6 +3,11 @@ using fs;
 using sys;
 using txt;
 
+int emit(io::writer output, byte[] data) {
+  output.write(data);
+  return 0;
+}
+
 int main() {
   io::out.line("hello");
   fs::read("input.txt");

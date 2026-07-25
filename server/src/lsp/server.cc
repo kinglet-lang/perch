@@ -907,6 +907,7 @@ json::Value Server::handle_semantic_tokens(const json::Value &params) {
   std::set<std::string> type_names;
   std::set<std::string> enum_names;
   std::set<std::string> func_names;
+  std::set<std::string> param_names;
   for (const auto &sym : doc->analysis.symbols.symbols) {
     if (sym.kind == SymbolKind::Struct)
       type_names.insert(sym.name);
@@ -914,6 +915,8 @@ json::Value Server::handle_semantic_tokens(const json::Value &params) {
       type_names.insert(sym.name);
     else if (sym.kind == SymbolKind::Enum)
       enum_names.insert(sym.name);
+    else if (sym.kind == SymbolKind::Parameter)
+      param_names.insert(sym.name);
     else if (sym.kind == SymbolKind::Function) {
       func_names.insert(sym.name);
       auto colons = sym.name.find("::");
@@ -1071,8 +1074,16 @@ json::Value Server::handle_semantic_tokens(const json::Value &params) {
             (ns == "txt" && builtin_codec_methods.count(name)))
           token_type = TT::Function;
       }
+      if (token_type < 0 && prev_dot && token_index >= 2 &&
+          tokens[token_index - 2].type == TokenType::IDENTIFIER &&
+          token_index + 1 < tokens.size() && tokens[token_index + 1].type == TokenType::LEFT_PAREN) {
+        // Ordinary receiver-method call (`output.write(...)`). The dot-access
+        // member is a function even when the receiver's concrete type is a
+        // concept interface such as io::writer.
+        token_type = TT::Function;
+      }
       if (token_type < 0) {
-        if (name == "self")
+        if (name == "self" || param_names.count(name))
           token_type = TT::Parameter;
         else if (type_names.count(name))
           token_type = TT::Type;

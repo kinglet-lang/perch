@@ -125,6 +125,27 @@ PROBES = [
     ("map literal",
      "int main() {\n  {string: int} m = { \n  return 0;\n}\n",
      [(2, 22)]),
+
+    # ── namespace-qualified types and concept receivers ──
+    ("parameter namespace-qualified concept type",
+     "using io;\nint emit(io:: output, byte[] data) {\n  return 0;\n}\n",
+     [(1, 13)]),
+    ("concept receiver member",
+     "using io;\nint emit(io::writer output, byte[] data) {\n  output.\n  return 0;\n}\n",
+     [(2, 9)]),
+    ("struct receiver member",
+     "using fs;\nstruct FileBox { fs::file handle; }\nint main() {\n  FileBox box;\n  box.\n  return 0;\n}\n",
+     [(4, 7)]),
+    ("nested namespace in type arguments",
+     "using io;\nconcept Box<T> { T get(T self); }\nint read(Box<io::> box) {\n  return 0;\n}\n",
+     [(2, 17)]),
+    ("match enum variant namespace",
+     "enum Result { Ok(int), Err(string) }\nint main() {\n  Result r = Result::\n  return 0;\n}\n",
+     [(2, 24)]),
+    ("type after shared ref marker",
+     "using fs;\nint read(const fs::file& input) {\n  return 0;\n}\nint write(fs::& output) {\n  return 0;\n}\n",
+     [(3, 15)]),
+
 ]
 
 
@@ -155,6 +176,7 @@ def main() -> int:
                                      "version": 1,
                                      "text": source}})
 
+            shape_failed = False
             for nid, (line, char) in enumerate(positions):
                 result = request(
                     proc, 2 + nid, "textDocument/completion",
@@ -169,6 +191,10 @@ def main() -> int:
                     print(f"FAIL [{label}] line={line} char={char}: 0 items",
                           file=sys.stderr)
                     failed += 1
+                    shape_failed = True
+            if shape_failed:
+                print(f"FAIL [{label}] had {sum(1 for _ in positions)} probe(s); see above",
+                      file=sys.stderr)
         finally:
             try:
                 request(proc, 99, "shutdown", None)

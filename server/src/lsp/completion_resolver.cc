@@ -469,6 +469,31 @@ json::Array CompletionResolver::resolve_field_access(const std::string &receiver
     }
   }
 
+  if (type_name == "io::reader" || type_name == "reader") {
+    if (matches_prefix("read"))
+      items.push_back(protocol::completion_item("read", 2, "uint64 — read into byte[]", "read($1)", 2));
+    return items;
+  }
+  if (type_name == "io::writer" || type_name == "writer") {
+    if (matches_prefix("write"))
+      items.push_back(protocol::completion_item("write", 2, "uint64 — write byte[]", "write($1)", 2));
+    return items;
+  }
+  if (type_name == "fs::file") {
+    for (const auto &[name, detail] : std::vector<std::pair<std::string, std::string>>{
+             {"read", "uint64 — read into byte[]"},
+             {"write", "uint64 — write byte[]"},
+             {"sync", "void — flush buffered writes"},
+             {"close", "void — close the file"},
+             {"open", "bool — true if the handle is open"},
+             {"size", "uint64 — file size in bytes"}}) {
+      if (!matches_prefix(name))
+        continue;
+      items.push_back(protocol::completion_item(name, 2, detail, name + "($1)", 2));
+    }
+    return items;
+  }
+
   if (type_name == "txt::utf8" || type_name == "txt::gbk") {
     std::string prefix = type_name + ".";
     for (const auto &[name, detail] : std::vector<std::pair<std::string, std::string>>{
